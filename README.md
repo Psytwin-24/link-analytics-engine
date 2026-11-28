@@ -1,29 +1,20 @@
 # Link Analytics Engine
 
-A short-link engine with click analytics, built as plain ES modules with no dependencies and no
-build step. It covers the part of a link management product that is easy to fake and hard to get
-right: turning raw click events into numbers you can defend.
+A short-link engine with click analytics, plain ES modules, no dependencies, no build step. It covers the unglamorous part of link management: turning raw click events into numbers that survive scrutiny.
 
-Four links, weighted A/B rotation, expiry windows, a 30 minute duplicate window, referral and device
-breakdowns, QR share, and a click-through rate that refuses to invent a denominator. Everything is
-computed from the events themselves.
+It supports weighted A/B rotation, expiry windows, a 30 minute duplicate window, referral and device breakdowns, QR share, and a click-through rate that stays null when impressions were never measured. Everything is computed from the events themselves.
 
-## What This Proves
+## What the tests enforce
 
-- **Click integrity through deduplication.** A repeat from the same device, referrer and country
-  inside a 30 minute cooldown is dropped instead of counted, so a double-firing pixel or a refresh
-  loop does not inflate the report. Clicks exactly 30 minutes apart are kept, which is the documented
-  boundary.
-- **Honest CTR.** The click-through rate is `null` when impressions were not measured. A zero rate
-  and a missing denominator are different facts, and the API keeps them apart.
-- **Rotation without server state.** Weighted A/B splits are decided by a hash of the slug and the
-  click sequence, not by a random call. The same click sequence always replays to the same
-  destination, so a split can be audited after the fact.
-- **Reproducible synthetic data.** Every generated click comes from a locally implemented mulberry32
-  generator inside a seeded wrapper. There is no `Math.random` anywhere in the logic, and one test
-  fails the build if a code path reaches for it.
-- **Real aggregation, not a mock.** Day buckets, referral rankings, device shares, peak day and QR
-  share are all derived from the click list, so the dashboard cannot disagree with the raw events.
+- A repeat click from the same device, referrer and country inside 30 minutes is dropped, so a
+  double-firing pixel or a refresh loop does not inflate the report. Clicks exactly 30 minutes
+  apart are kept, which is the documented boundary.
+- CTR is `null` when impressions were not measured. Zero and unknown are different facts, and the
+  API keeps them apart.
+- Rotation is a hash of slug and click sequence, not a random call. The same sequence replays to
+  the same destination, so any past split can be audited after the fact.
+- There is no `Math.random` in the logic. Every generated click comes from a seeded mulberry32
+  generator, and one test fails the build if a code path reaches for the global.
 
 ## Run it
 
@@ -123,26 +114,22 @@ on day 3. Impressions are generated the same way. Reloading the page reproduces 
 The data is shaped to exercise the engine, not to model any real campaign, and none of the numbers
 should be read as benchmarks.
 
-## Trade-offs at production scale
+## What production would need
 
-- **Redirect path.** A real service answers with a `302` from an edge worker and writes the click
-  event asynchronously, because a database round trip on the redirect path adds latency to every
-  click. This engine deliberately keeps resolution pure so the same rules can run at the edge.
-- **Server-side rendering versus a static page.** The demo renders in the browser from the same
-  modules the tests use. At scale the aggregation would move to a columnar store with pre-rolled day
-  buckets, and the page would read those buckets instead of raw events.
-- **Bot filtering.** Deduplication catches double fires, not crawlers. A production pipeline needs a
-  separate filter for known user agents, datacenter IP ranges and headless browsers before events
-  reach analytics, or the referral report fills with noise.
-- **Geo lookup.** Country here is part of the event. In production it comes from an IP lookup at the
-  edge, which means a privacy decision about what to store and for how long, and an accuracy cost for
-  VPN and carrier NAT traffic.
-- **Identity across devices.** The 30 minute key is per device, referrer and country, so the same
-  person clicking from a phone and a laptop is counted twice. Fixing that needs a stable identity,
-  which is a much larger product and privacy commitment than a dedup key.
-- **Weight changes mid-flight.** A hash of slug and click sequence keeps splits stable, but changing
-  weights changes the mapping for future sequences only if the sequence space is partitioned by
-  campaign version. This implementation assumes weights are fixed for the life of the link.
+- An edge worker answering with a `302` and writing the click event asynchronously, because a
+  database round trip on the redirect path taxes every click. Resolution here is deliberately pure
+  so the same rules can run at the edge.
+- Pre-rolled day buckets in a columnar store, with the dashboard reading buckets instead of raw
+  events.
+- Bot filtering: dedup catches double fires, not crawlers. Known user agents, datacenter ranges and
+  headless browsers need a separate filter before analytics, or the referral report fills with
+  noise.
+- A geo decision: country comes from an IP lookup at the edge in production, which raises the
+  storage and retention question, and VPN traffic makes it imprecise.
+- An answer to cross-device identity. The 30 minute key is per device, referrer and country, so one
+  person on a phone and a laptop counts twice. Fixing that is a product and privacy commitment, not
+  a dedup key.
+- Fixed weights per link. The hash mapping assumes weights do not change mid-flight.
 
 ## Layout
 
