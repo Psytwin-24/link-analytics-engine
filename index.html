@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Link Analytics Engine · click integrity demo</title>
+  <style>
+    :root {
+      --paper: #f4f1ea;
+      --card: #fffdf8;
+      --ink: #15171a;
+      --muted: #6b6a63;
+      --line: #ddd8cc;
+      --green: #1c6b4a;
+      --green-soft: #dfeae2;
+      --amber: #a45b12;
+      --amber-soft: #f3e3ce;
+      --blue: #2b4f7a;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      padding: 0 20px 64px;
+    }
+
+    .wrap { max-width: 1080px; margin: 0 auto; }
+
+    .masthead {
+      padding: 56px 0 28px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--green);
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-family: ui-serif, Georgia, "Times New Roman", serif;
+      font-weight: 600;
+      font-size: clamp(30px, 5vw, 48px);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      max-width: 20ch;
+    }
+
+    .lede {
+      margin: 0 0 18px;
+      max-width: 62ch;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .clockline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .clockline strong { color: var(--ink); font-weight: 600; }
+
+    section { margin-top: 34px; }
+
+    h2 {
+      margin: 0 0 14px;
+      font-family: ui-serif, Georgia, "Times New Roman", serif;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .sub {
+      margin: -8px 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+    }
+
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+
+    .kpi .value {
+      display: block;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 27px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi .label {
+      display: block;
+      margin-top: 4px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .kpi .hint { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 760px) {
+      .cards { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+    .slug {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 14px;
+      font-weight: 600;
+      background: #efeadf;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
+
+    .pill {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      border-radius: 999px;
+      padding: 3px 9px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .pill.live { background: var(--green-soft); color: var(--green); border-color: #bcd3c3; }
+    .pill.expiring { background: var(--amber-soft); color: var(--amber); border-color: #e5c9a6; }
+    .pill.expired { background: #eee5e4; color: #8a3a34; border-color: #dcc7c4; }
+
+    .dest {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    .statrow {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .statrow .value {
+      display: block;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 17px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .statrow .label {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .statrow .value.text {
+      font-size: 13px;
+      line-height: 1.9;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chart-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .spark {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 62px;
+    }
+
+    .spark .bar {
+      flex: 1;
+      min-height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: var(--green);
+      opacity: 0.82;
+    }
+
+    .spark .bar.peak { background: var(--amber); opacity: 1; }
+
+    .axis {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 5px;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .split { display: grid; gap: 7px; }
+
+    .split-row { display: grid; grid-template-columns: 92px 1fr 44px; gap: 8px; align-items: center; }
+
+    .split-name {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .track { height: 8px; background: #eae5d9; border-radius: 999px; overflow: hidden; }
+
+    .fill { height: 100%; border-radius: 999px; background: var(--blue); }
+    .fill.alt { background: var(--amber); }
+    .fill.alt2 { background: var(--green); }
+
+    .split-value {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 11px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card-foot {
+      font-size: 11px;
+      color: var(--muted);
+      border-top: 1px dashed var(--line);
+      padding-top: 10px;
+      margin-top: auto;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .panel.wide { grid-column: 1 / -1; }
+
+    .ref-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+    .ref-table th {
+      text-align: left;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 600;
+      padding: 0 0 8px;
+    }
+
+    .ref-table th.num, .ref-table td.num { text-align: right; }
+
+    .ref-table td {
+      padding: 7px 0;
+      border-top: 1px solid #eeeadf;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ref-name { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; }
+
+    .inline-track { height: 6px; background: #eae5d9; border-radius: 999px; overflow: hidden; min-width: 60px; }
+    .inline-fill { height: 100%; background: var(--green); border-radius: 999px; }
+
+    .device-row { margin-bottom: 14px; }
+    .device-row:last-child { margin-bottom: 0; }
+
+    .device-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    .device-head span:last-child {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .big-spark { display: flex; align-items: flex-end; gap: 5px; height: 130px; margin-top: 6px; }
+
+    .big-spark .bar {
+      flex: 1;
+      min-height: 2px;
+      background: var(--green);
+      border-radius: 3px 3px 0 0;
+      opacity: 0.85;
+      position: relative;
+    }
+
+    .big-spark .bar.peak { background: var(--amber); opacity: 1; }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 10px;
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    }
+
+    .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+
+    footer {
+      margin-top: 40px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+      max-width: 74ch;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-size: 0.94em;
+      background: #ece7db;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    @media (max-width: 480px) {
+      .statrow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .split-row { grid-template-columns: 74px 1fr 40px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="masthead">
+      <p class="eyebrow">Link analytics engine</p>
+      <h1>Campaign links, measured without flattery</h1>
+      <p class="lede">
+        Four short links, fourteen days of synthetic traffic. Every click below is generated by a
+        seeded generator, deduplicated with a 30 minute window, and aggregated in the browser. The
+        split on the rotated link is decided by a hash, not by a random call.
+      </p>
+      <div class="clockline" id="clockline"></div>
+    </header>
+
+    <section aria-label="Key metrics">
+      <div class="kpis" id="kpis"></div>
+    </section>
+
+    <section aria-label="Links">
+      <h2>Links in this campaign</h2>
+      <p class="sub">Clicks are net of duplicates. CTR uses simulated impressions for each link.</p>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <section aria-label="Breakdowns">
+      <div class="grid">
+        <div class="panel">
+          <h2>Top referrers</h2>
+          <p class="sub">All links, sorted by kept clicks.</p>
+          <div id="referrers"></div>
+        </div>
+        <div class="panel">
+          <h2>Device split</h2>
+          <p class="sub">Share of kept clicks across the campaign.</p>
+          <div id="devices"></div>
+        </div>
+        <div class="panel wide">
+          <h2>Daily clicks, all links</h2>
+          <p class="sub">Day 0 is the campaign start. The amber bar is the peak day.</p>
+          <div class="big-spark" id="daily"></div>
+          <div class="axis" id="daily-axis"></div>
+          <div class="legend">
+            <span><span class="swatch" style="background:#1c6b4a"></span>clicks per day</span>
+            <span><span class="swatch" style="background:#a45b12"></span>peak day</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Synthetic data only. The generator, the hash based rotation and the deduplication window live in
+      <code>src/logic.js</code>. Reloading the page reproduces every number exactly, because every seed is fixed.
+    </footer>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

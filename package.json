@@ -1,0 +1,16 @@
+{
+  "name": "link-analytics-engine",
+  "version": "1.0.0",
+  "description": "Short-link engine with click analytics, deterministic A/B rotation and click deduplication",
+  "type": "module",
+  "main": "src/logic.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "author": "Safwan Khalid",
+  "license": "MIT",
+  "private": false
+}
